@@ -248,7 +248,7 @@ const AdminReferrers = () => {
 							<thead>
 								<tr style={{ background: "#f8fafc" }}>
 									{[
-										"#",
+										"ID",
 										"Name",
 										"Contact",
 										"PAN No",
@@ -294,10 +294,12 @@ const AdminReferrers = () => {
 											style={{
 												padding: "13px 18px",
 												fontSize: "12px",
-												color: "#94a3b8",
-												fontWeight: "500",
+												color: "#334155",
+												fontWeight: "600",
+												fontFamily: "monospace",
+												whiteSpace: "nowrap",
 											}}>
-											#{r.id}
+											{r.referrer_code || `#${r.id}`}
 										</td>
 										<td style={{ padding: "13px 18px" }}>
 											<div

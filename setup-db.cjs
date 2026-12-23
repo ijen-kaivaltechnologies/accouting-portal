@@ -9,8 +9,9 @@ dotenv.config({
 // Read the SQL file
 const sql = fs.readFileSync('./freshdb', 'utf-8');
 const refer = fs.readFileSync('./refer_migration.db', 'utf-8');
+const identifierMigration = fs.readFileSync('./identifier_migration.sql', 'utf-8');
 
-if (!sql || !refer) {
+if (!sql || !refer || !identifierMigration) {
   console.error('SQL file not found');
   process.exit(1);
 }
@@ -50,6 +51,12 @@ async function setupDatabase() {
       try {
         await client.query(refer);
         console.log('Refer SQL file executed successfully');
+      } catch (error) {
+        console.log(error);
+      }
+      try {
+        await client.query(identifierMigration);
+        console.log('Identifier migration SQL executed successfully');
       } catch (error) {
         console.log(error);
       }

@@ -104,7 +104,7 @@ const ReferrerRecord = () => {
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ background: '#f8fafc' }}>
-                  {['#', 'Plan', 'Customer', 'Date', 'Status', 'Payment', ''].map((h, i) => (
+                  {['ID', 'Plan', 'Customer', 'Date', 'Status', 'Payment', ''].map((h, i) => (
                     <th key={i} style={{ padding: '10px 18px', textAlign: i === 6 ? 'right' : 'left', fontSize: '11px', fontWeight: '600', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', borderBottom: '1px solid #f1f5f9', whiteSpace: 'nowrap' }}>{h}</th>
                   ))}
                 </tr>
@@ -114,7 +114,7 @@ const ReferrerRecord = () => {
                   <tr key={req.request_id} style={{ borderBottom: i < requests.length - 1 ? '1px solid #f8fafc' : 'none', transition: 'background 0.15s' }}
                     onMouseEnter={e => e.currentTarget.style.background = '#f8fafc'} onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                   >
-                    <td style={{ padding: '13px 18px', fontSize: '12px', color: '#94a3b8', fontWeight: '500' }}>#{req.request_id}</td>
+                    <td style={{ padding: '13px 18px', fontSize: '12px', color: '#334155', fontWeight: '600', fontFamily: 'monospace', whiteSpace: 'nowrap' }}>{req.request_code || `#${req.request_id}`}</td>
                     <td style={{ padding: '13px 18px' }}>
                       <div style={{ fontSize: '13px', fontWeight: '600', color: '#0f172a' }}>{req.plan_name}</div>
                       <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>{req.category_name}</div>
@@ -148,7 +148,7 @@ const ReferrerRecord = () => {
         <div style={{ padding: '18px 20px', borderBottom: '1px solid #f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
           <div>
             <h3 style={{ fontSize: '14px', fontWeight: '700', color: '#0f172a' }}>Request Details</h3>
-            {selectedRequest && <p style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>#{selectedRequest.id}</p>}
+            {selectedRequest && <p style={{ fontSize: '11px', color: '#64748b', marginTop: '2px', fontFamily: 'monospace', fontWeight: '600' }}>{selectedRequest.request_code || `#${selectedRequest.id}`}</p>}
           </div>
           <button onClick={closeDrawer} style={{ width: '30px', height: '30px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f1f5f9', border: 'none', borderRadius: '7px', cursor: 'pointer', color: '#64748b' }}>
             <X size={15} />

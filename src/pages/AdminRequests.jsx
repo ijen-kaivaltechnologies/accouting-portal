@@ -372,7 +372,7 @@ const AdminRequests = () => {
 								<thead>
 									<tr style={{ background: "#f8fafc" }}>
 										{[
-											"#",
+											"ID",
 											"Referrer",
 											"Plan",
 											"Customer",
@@ -420,10 +420,12 @@ const AdminRequests = () => {
 												style={{
 													padding: "13px 18px",
 													fontSize: "12px",
-													color: "#94a3b8",
-													fontWeight: "500",
+													color: "#334155",
+													fontWeight: "600",
+													fontFamily: "monospace",
+													whiteSpace: "nowrap",
 												}}>
-												#{req.request_id}
+												{req.request_code || `#${req.request_id}`}
 											</td>
 											<td style={{ padding: "13px 18px" }}>
 												<div
@@ -440,6 +442,7 @@ const AdminRequests = () => {
 														color: "#94a3b8",
 														marginTop: "2px",
 													}}>
+													{req.referrer_code ? `${req.referrer_code} · ` : ""}
 													{req.referrer_mobile}
 												</div>
 											</td>

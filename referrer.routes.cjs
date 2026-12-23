@@ -162,6 +162,27 @@ module.exports = function createReferrerRouter(pool) {
 				console.log("[referrer.routes] 'admin_note' added to referrers.");
 			}
 
+			// referrer_code (NA_CLIENT_01) & request_code (NA_REQUEST_01) migration
+			const checkIdentifierCols = await client.query(`
+        SELECT table_name, column_name
+        FROM information_schema.columns
+        WHERE (table_name = 'referrers' AND column_name = 'referrer_code')
+           OR (table_name = 'referral_requests' AND column_name = 'request_code')
+      `);
+			if (checkIdentifierCols.rows.length < 2) {
+				const migrationPath = path.join(__dirname, "identifier_migration.sql");
+				if (fs.existsSync(migrationPath)) {
+					console.log(
+						"[referrer.routes] Applying identifier_migration.sql (referrer_code & request_code)...",
+					);
+					const migrationSql = fs.readFileSync(migrationPath, "utf-8");
+					await client.query(migrationSql);
+					console.log(
+						"[referrer.routes] identifier_migration.sql applied successfully.",
+					);
+				}
+			}
+
 			// Fix finance_entries foreign key constraints (add ON DELETE CASCADE)
 			// First, get constraint names
 			const constraintQuery = `
@@ -449,7 +470,7 @@ module.exports = function createReferrerRouter(pool) {
            (full_name, password, dob, address, mobile, email, pan_no, aadhar_no,
             aadhar_file_path, pan_file_path, bank_cancel_check_path)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-         RETURNING id`,
+         RETURNING id, referrer_code`,
 				[
 					full_name,
 					hashedPassword,
@@ -465,6 +486,7 @@ module.exports = function createReferrerRouter(pool) {
 				],
 			);
 			const referrerId = insertResult.rows[0].id;
+			const referrerCode = insertResult.rows[0].referrer_code;
 
 			// ── Save files ───────────────────────────────────────────────────────
 			const referrerDir = path.join(REFERRER_DOCS_BASE, String(referrerId));
@@ -506,6 +528,7 @@ module.exports = function createReferrerRouter(pool) {
 
 			return res.status(201).json({
 				message: "Registration submitted successfully. Await admin approval.",
+				referrer_code: referrerCode,
 			});
 		} catch (err) {
 			await client.query("ROLLBACK").catch(() => {});
@@ -581,7 +604,7 @@ module.exports = function createReferrerRouter(pool) {
 		const client = await pool.connect();
 		try {
 			const result = await client.query(
-				`SELECT id, full_name, email, mobile, pan_no, aadhar_no, dob, address, status, created_at, reviewed_at
+				`SELECT id, referrer_code, full_name, email, mobile, pan_no, aadhar_no, dob, address, status, created_at, reviewed_at
          FROM referrers
          WHERE id = $1`,
 				[req.user.id],
@@ -837,10 +860,11 @@ module.exports = function createReferrerRouter(pool) {
 				`INSERT INTO referral_requests
            (referrer_id, plan_id, customer_name, customer_mobile, status)
          VALUES ($1, $2, $3, $4, 'pending')
-         RETURNING id`,
+         RETURNING id, request_code`,
 				[req.user.id, Number(plan_id), customer_name, customer_mobile || null],
 			);
 			const requestId = requestResult.rows[0].id;
+			const requestCode = requestResult.rows[0].request_code;
 
 			// Save files to disk
 			const requestDir = path.join(REFERRAL_DOCS_BASE, String(requestId));
@@ -894,6 +918,7 @@ module.exports = function createReferrerRouter(pool) {
 			return res.status(201).json({
 				message: "Request submitted successfully. Pending admin review.",
 				request_id: requestId,
+				request_code: requestCode,
 				status: "pending",
 			});
 		} catch (err) {
@@ -926,6 +951,7 @@ module.exports = function createReferrerRouter(pool) {
 			const result = await client.query(
 				`SELECT
            rr.id            AS request_id,
+           rr.request_code,
            sp.name          AS plan_name,
            sc.name          AS category_name,
            rr.customer_name,
@@ -967,7 +993,7 @@ module.exports = function createReferrerRouter(pool) {
 
 				const reqResult = await client.query(
 					`SELECT
-           rr.id, rr.plan_id, rr.customer_name, rr.customer_mobile,
+           rr.id, rr.request_code, rr.plan_id, rr.customer_name, rr.customer_mobile,
            rr.status, rr.payment_status, rr.paid_at,
            rr.referrer_note, rr.created_at, rr.reviewed_at,
            sp.name          AS plan_name,
@@ -1084,7 +1110,7 @@ module.exports = function createReferrerRouter(pool) {
 
 			const result = await client.query(
 				`SELECT
-           id, full_name, email, mobile, pan_no, aadhar_no,
+           id, referrer_code, full_name, email, mobile, pan_no, aadhar_no,
            dob, address, status, created_at, reviewed_at, admin_note
          FROM referrers
          ${where}
@@ -1121,7 +1147,7 @@ module.exports = function createReferrerRouter(pool) {
 		try {
 			const result = await client.query(
 				`SELECT
-           id, full_name, email, mobile, pan_no, aadhar_no,
+           id, referrer_code, full_name, email, mobile, pan_no, aadhar_no,
            dob, address, status, reviewed_at, created_at,
            aadhar_file_path, pan_file_path, bank_cancel_check_path, admin_note
          FROM referrers
@@ -1426,6 +1452,7 @@ module.exports = function createReferrerRouter(pool) {
 			const result = await client.query(
 				`SELECT
            rr.id            AS request_id,
+           rr.request_code,
            rr.customer_name,
            rr.customer_mobile,
            rr.status,
@@ -1438,6 +1465,7 @@ module.exports = function createReferrerRouter(pool) {
            sp.original_price,
            sp.commission_amount,
            sc.name          AS category_name,
+           ref.referrer_code,
            ref.full_name    AS referrer_name,
            ref.mobile       AS referrer_mobile,
            ref.email        AS referrer_email
@@ -1484,7 +1512,7 @@ module.exports = function createReferrerRouter(pool) {
 
 				const reqResult = await client.query(
 					`SELECT
-           rr.id, rr.customer_name, rr.customer_mobile,
+           rr.id, rr.request_code, rr.customer_name, rr.customer_mobile,
            rr.status, rr.payment_status, rr.paid_at,
            rr.admin_note, rr.referrer_note, rr.created_at, rr.reviewed_at,
            sp.id            AS plan_id,
@@ -1492,6 +1520,7 @@ module.exports = function createReferrerRouter(pool) {
            sp.original_price, sp.discounted_price, sp.commission_amount,
            sc.name          AS category_name,
            ref.id           AS referrer_id,
+           ref.referrer_code,
            ref.full_name    AS referrer_name,
            ref.email        AS referrer_email,
            ref.mobile       AS referrer_mobile,
