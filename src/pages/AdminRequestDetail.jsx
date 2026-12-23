@@ -196,7 +196,10 @@ const AdminRequestDetail = () => {
 
 			<div className="flex justify-between items-center mb-6">
 				<h1 className="text-3xl font-bold text-gray-900">
-					Request #{request.id}
+					Request{" "}
+					<span className="font-mono">
+						{request.request_code || `#${request.id}`}
+					</span>
 				</h1>
 			</div>
 
@@ -265,6 +268,11 @@ const AdminRequestDetail = () => {
 							<p className="font-medium text-gray-900">
 								{request.referrer_name}
 							</p>
+							{request.referrer_code && (
+								<p className="text-xs font-mono font-semibold text-indigo-700 mt-0.5">
+									{request.referrer_code}
+								</p>
+							)}
 							<p className="text-sm text-gray-600">{request.referrer_mobile}</p>
 							<p className="text-sm text-gray-600">{request.referrer_email}</p>
 							<button

@@ -274,15 +274,36 @@ const AdminReferrerDetail = () => {
 						</span>
 					</div>
 					<div>
-						<h1
+						<div
 							style={{
-								fontSize: "20px",
-								fontWeight: "700",
-								color: "#0f172a",
-								letterSpacing: "-0.3px",
+								display: "flex",
+								alignItems: "center",
+								gap: "10px",
+								flexWrap: "wrap",
 							}}>
-							{referrer.full_name}
-						</h1>
+							<h1
+								style={{
+									fontSize: "20px",
+									fontWeight: "700",
+									color: "#0f172a",
+									letterSpacing: "-0.3px",
+								}}>
+								{referrer.full_name}
+							</h1>
+							<span
+								style={{
+									fontSize: "12px",
+									fontWeight: "600",
+									fontFamily: "monospace",
+									color: "#4f46e5",
+									background: "#eef2ff",
+									border: "1px solid #c7d2fe",
+									padding: "2px 8px",
+									borderRadius: "6px",
+								}}>
+								{referrer.referrer_code || `#${referrer.id}`}
+							</span>
+						</div>
 						<p style={{ color: "#64748b", fontSize: "13px", marginTop: "2px" }}>
 							{referrer.email}
 						</p>

@@ -468,23 +468,27 @@ async function ensureClientDirectory(clientId) {
 
 // get stoage usage of the client folder
 app.get('/api/storage', authenticateToken, async (req, res) => {
-  const client = await pool.connect();
+  let client;
+  try {
+    client = await pool.connect();
 
-  const q = `SELECT SUM(CFF.size) AS sum FROM client_folder_files CFF
-            INNER JOIN client_folders CF ON CFF.folder_id = CF.id
-            INNER JOIN clients C ON CF.client_id = C.id
-            WHERE C.user_id = $1
-            `;
+    const q = `SELECT SUM(CFF.size) AS sum FROM client_folder_files CFF
+              INNER JOIN client_folders CF ON CFF.folder_id = CF.id
+              INNER JOIN clients C ON CF.client_id = C.id
+              WHERE C.user_id = $1
+              `;
 
-  const allUploadedFileSizes = await client.query(q, [req.user.id]);
+    const allUploadedFileSizes = await client.query(q, [req.user.id]);
+    const bytes = allUploadedFileSizes.rows?.[0]?.sum || 0;
+    const MB = bytes / (1024 * 1024);
 
-  const bytes = allUploadedFileSizes.rows?.[0]?.sum || 0;
-
-  const MB = bytes / (1024 * 1024);
-
-  res.json({ storageUsage: MB });
-
-  client.release();
+    res.json({ storageUsage: MB });
+  } catch (err) {
+    console.error('[GET /api/storage]', err.message);
+    res.status(500).json({ error: 'Server error' });
+  } finally {
+    if (client) client.release();
+  }
 })
 
 // Get all folders for a client

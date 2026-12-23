@@ -36,7 +36,7 @@ const FileUpload = ({ fieldKey, label, fileNames, handleFileChange }) => (
       <span style={{ fontSize: '12px', color: fileNames[fieldKey] ? '#16a34a' : '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: fileNames[fieldKey] ? '600' : '400' }}>
         {fileNames[fieldKey] || 'Click to upload PDF or JPG'}
       </span>
-      <input type="file" accept="application/pdf, image/jpeg, image/jpg" style={{ display: 'none' }} required onChange={e => handleFileChange(e, fieldKey)} />
+      <input name={fieldKey} type="file" accept="application/pdf, image/jpeg, image/jpg" style={{ display: 'none' }} onChange={e => handleFileChange(e, fieldKey)} />
     </label>
   </div>
 );
@@ -115,6 +115,9 @@ const ReferrerSignUp = () => {
       [!EMAIL_RE.test(d.email), 'Please provide a valid email address.'],
       [!PAN_RE.test(d.pan_no), 'PAN must be in the format ABCDE1234F.'],
       [!AADHAR_RE.test(d.aadhar_no), 'Aadhar number must be exactly 12 digits.'],
+      [!files.aadhar_file, 'Please upload your Aadhar Card document.'],
+      [!files.pan_file, 'Please upload your PAN Card document.'],
+      [!files.bank_cancel_check, 'Please upload your Bank Cancelled Cheque document.'],
       [!PWD_RE.test(d.password), 'Password must be 8+ chars with uppercase, lowercase, number & special char.'],
       [d.password !== d.confirm_password, 'Passwords do not match.'],
     ];
