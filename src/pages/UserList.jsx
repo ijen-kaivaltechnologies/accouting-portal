@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
-import { Users, LogOut, Plus, Trash2, Pencil, Search, FileText } from "lucide-react";
+import { Users, LogOut, Plus, Trash2, Pencil, Search, FileText, Download } from "lucide-react";
 import { api } from "../api";
+import { exportRecordsToExcel } from "../lib/exportExcel";
 
 function UserList() {
   const navigate = useNavigate();
@@ -21,6 +22,71 @@ function UserList() {
   const [searchQuery, setSearchQuery] = useState("");
   const [clients, setClients] = useState([]);
   const [completingClient, setCompletingClient] = useState(null);
+  const [selectedIds, setSelectedIds] = useState(new Set());
+
+  const toggleSelectAll = () => {
+    if (clients.length === 0) return;
+    const allSelected = clients.every((client) => selectedIds.has(client.id));
+    if (allSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(clients.map((client) => client.id)));
+    }
+  };
+
+  const toggleSelectOne = (id) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const handleExportExcel = () => {
+    const recordsToExport =
+      selectedIds.size > 0
+        ? allClients.filter((client) => selectedIds.has(client.id))
+        : searchQuery
+          ? clients
+          : allClients;
+
+    exportRecordsToExcel(recordsToExport, {
+      fileName: "clients",
+      sheetName: "Clients",
+      columnOrder: [
+        "id",
+        "first_name",
+        "last_name",
+        "email",
+        "mobile_number",
+        "group_name",
+        "city",
+        "is_active",
+        "is_completed",
+        "user_id",
+        "created_at",
+        "updated_at",
+      ],
+      columnLabels: {
+        id: "ID",
+        first_name: "First Name",
+        last_name: "Last Name",
+        email: "Email",
+        mobile_number: "Mobile Number",
+        group_name: "Group Name",
+        city: "City",
+        is_active: "Active",
+        is_completed: "Completed",
+        user_id: "Owner User ID",
+        created_at: "Created At",
+        updated_at: "Updated At",
+      },
+    });
+  };
+
+  const allVisibleSelected =
+    clients.length > 0 && clients.every((client) => selectedIds.has(client.id));
 
   const handleSearch = (e) => {
     const query = e.target.value.toLowerCase();
@@ -231,6 +297,17 @@ function UserList() {
               className="pl-10 pr-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
             />
           </div>
+
+          <button
+            onClick={handleExportExcel}
+            disabled={loading || (allClients.length === 0 && selectedIds.size === 0)}
+            className="flex items-center px-3 py-2 text-sm font-medium text-white bg-green-600 hover:bg-green-700 rounded-md transition duration-150 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <Download className="h-4 w-4 mr-2" />
+            {selectedIds.size > 0
+              ? `Export Selected (${selectedIds.size})`
+              : "Export Excel (All)"}
+          </button>
 
           <button
             onClick={() => setShowCreateForm(!showCreateForm)}
@@ -522,7 +599,16 @@ function UserList() {
         <table className="min-w-full divide-y divide-gray-200">
           <thead className="bg-gray-50">
             <tr>
-            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th className="px-4 py-3 text-left w-10">
+                <input
+                  type="checkbox"
+                  checked={allVisibleSelected}
+                  onChange={toggleSelectAll}
+                  aria-label="Select all clients"
+                  className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded cursor-pointer"
+                />
+              </th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 Mark Complete
               </th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -553,8 +639,26 @@ function UserList() {
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
             {clients.map((client, index) => (
-              <tr key={client.id} className={client.is_completed ? "bg-green-100" : ""}>
-                 <td className="px-6 py-4 whitespace-nowrap text-sm font-medium max-w-sm">
+              <tr
+                key={client.id}
+                className={
+                  selectedIds.has(client.id)
+                    ? "bg-indigo-50"
+                    : client.is_completed
+                      ? "bg-green-100"
+                      : ""
+                }
+              >
+                <td className="px-4 py-4 whitespace-nowrap w-10">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.has(client.id)}
+                    onChange={() => toggleSelectOne(client.id)}
+                    aria-label={`Select client ${client.first_name} ${client.last_name}`}
+                    className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded cursor-pointer"
+                  />
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap text-sm font-medium max-w-sm">
                   <div className="flex items-center">
                     <input
                       type="checkbox"

@@ -10,8 +10,10 @@ import {
 	Clock,
 	Banknote,
 	ChevronLeft,
+	Download,
 } from "lucide-react";
 import { api } from "../api";
+import { exportRecordsToExcel } from "../lib/exportExcel";
 
 const StatusBadge = ({ status }) => {
 	const m = {
@@ -93,11 +95,14 @@ const AdminRequests = () => {
 	const [currentPage, setCurrentPage] = useState(1);
 	const [total, setTotal] = useState(0);
 	const [pageSize, setPageSize] = useState(20);
+	const [selectedMap, setSelectedMap] = useState(new Map());
+	const [exporting, setExporting] = useState(false);
 
 	useEffect(() => {
 		fetchPlans();
 	}, []);
 	useEffect(() => {
+		setSelectedMap(new Map());
 		setCurrentPage(1); // reset page when filters change
 		fetchRequests(statusFilter, planFilter, null, paymentFilter, 1);
 		if (statusFilter !== "pending") fetchPendingCount();
@@ -161,6 +166,126 @@ const AdminRequests = () => {
 		}
 	};
 
+	const toggleSelectAllOnPage = () => {
+		if (requests.length === 0) return;
+		const allSelected = requests.every((req) =>
+			selectedMap.has(req.request_id),
+		);
+		setSelectedMap((prev) => {
+			const next = new Map(prev);
+			if (allSelected) {
+				requests.forEach((req) => next.delete(req.request_id));
+			} else {
+				requests.forEach((req) => next.set(req.request_id, req));
+			}
+			return next;
+		});
+	};
+
+	const toggleSelectOne = (req) => {
+		setSelectedMap((prev) => {
+			const next = new Map(prev);
+			if (next.has(req.request_id)) next.delete(req.request_id);
+			else next.set(req.request_id, req);
+			return next;
+		});
+	};
+
+	const fetchAllRequestsForExport = async () => {
+		const exportPageSize = 500;
+		let page = 1;
+		let allRows = [];
+		while (true) {
+			const res = await api.getAdminReferralRequests(
+				statusFilter,
+				planFilter,
+				null,
+				paymentFilter,
+				page,
+				exportPageSize,
+			);
+			const rows = res.data.requests || [];
+			const totalCount = res.data.total ?? rows.length;
+			allRows = allRows.concat(rows);
+			if (allRows.length >= totalCount || rows.length === 0) break;
+			page += 1;
+		}
+		return allRows;
+	};
+
+	const handleExportExcel = async () => {
+		setExporting(true);
+		try {
+			const recordsToExport =
+				selectedMap.size > 0
+					? Array.from(selectedMap.values())
+					: await fetchAllRequestsForExport();
+
+			exportRecordsToExcel(recordsToExport, {
+				fileName: "referral-requests",
+				sheetName: "Referral Requests",
+				columnOrder: [
+					"request_id",
+					"request_code",
+					"customer_name",
+					"customer_mobile",
+					"status",
+					"payment_status",
+					"paid_at",
+					"plan_id",
+					"plan_name",
+					"category_name",
+					"original_price",
+					"discounted_price",
+					"commission_amount",
+					"referrer_id",
+					"referrer_code",
+					"referrer_name",
+					"referrer_mobile",
+					"referrer_email",
+					"referrer_pan",
+					"referrer_note",
+					"admin_note",
+					"created_at",
+					"reviewed_at",
+				],
+				columnLabels: {
+					request_id: "Request ID",
+					request_code: "Request Code",
+					customer_name: "Customer Name",
+					customer_mobile: "Customer Mobile",
+					status: "Status",
+					payment_status: "Payment Status",
+					paid_at: "Paid At",
+					plan_id: "Plan ID",
+					plan_name: "Plan Name",
+					category_name: "Category Name",
+					original_price: "Original Price",
+					discounted_price: "Discounted Price",
+					commission_amount: "Commission Amount",
+					referrer_id: "Referrer ID",
+					referrer_code: "Referrer Code",
+					referrer_name: "Referrer Name",
+					referrer_mobile: "Referrer Mobile",
+					referrer_email: "Referrer Email",
+					referrer_pan: "Referrer PAN",
+					referrer_note: "Referrer Note",
+					admin_note: "Admin Note",
+					created_at: "Submitted At",
+					reviewed_at: "Reviewed At",
+				},
+			});
+		} catch (err) {
+			console.error("Failed to export referral requests:", err);
+			alert("Failed to export referral requests. Please try again.");
+		} finally {
+			setExporting(false);
+		}
+	};
+
+	const allPageSelected =
+		requests.length > 0 &&
+		requests.every((req) => selectedMap.has(req.request_id));
 	const totalPages = Math.ceil(total / pageSize);
 
 	return (
@@ -189,24 +314,55 @@ const AdminRequests = () => {
 						Review and approve incoming referral submissions.
 					</p>
 				</div>
-				{pendingCount > 0 && (
-					<div
+				<div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+					{pendingCount > 0 && (
+						<div
+							style={{
+								display: "inline-flex",
+								alignItems: "center",
+								gap: "8px",
+								background: "#fefce8",
+								border: "1px solid #fde68a",
+								borderRadius: "10px",
+								padding: "8px 14px",
+							}}>
+							<Clock size={14} style={{ color: "#ca8a04" }} />
+							<span
+								style={{ fontSize: "13px", fontWeight: "600", color: "#92400e" }}>
+								{pendingCount} awaiting review
+							</span>
+						</div>
+					)}
+					<button
+						onClick={handleExportExcel}
+						disabled={exporting || loading}
 						style={{
 							display: "inline-flex",
 							alignItems: "center",
-							gap: "8px",
-							background: "#fefce8",
-							border: "1px solid #fde68a",
-							borderRadius: "10px",
+							gap: "6px",
 							padding: "8px 14px",
+							background: "#16a34a",
+							color: "white",
+							border: "none",
+							borderRadius: "10px",
+							fontSize: "13px",
+							fontWeight: "600",
+							cursor: exporting || loading ? "not-allowed" : "pointer",
+							opacity: exporting || loading ? 0.65 : 1,
+							transition: "all 0.15s",
 						}}>
-						<Clock size={14} style={{ color: "#ca8a04" }} />
-						<span
-							style={{ fontSize: "13px", fontWeight: "600", color: "#92400e" }}>
-							{pendingCount} awaiting review
-						</span>
-					</div>
-				)}
+						{exporting ? (
+							<Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} />
+						) : (
+							<Download size={14} />
+						)}
+						{exporting
+							? "Exporting..."
+							: selectedMap.size > 0
+								? `Export Selected (${selectedMap.size})`
+								: "Export Excel (All)"}
+					</button>
+				</div>
 			</div>
 
 			{/* Filters Row */}
@@ -371,6 +527,20 @@ const AdminRequests = () => {
 							<table style={{ width: "100%", borderCollapse: "collapse" }}>
 								<thead>
 									<tr style={{ background: "#f8fafc" }}>
+										<th
+											style={{
+												padding: "10px 14px 10px 18px",
+												borderBottom: "1px solid #f1f5f9",
+												width: "40px",
+											}}>
+											<input
+												type="checkbox"
+												checked={allPageSelected}
+												onChange={toggleSelectAllOnPage}
+												aria-label="Select all requests on this page"
+												style={{ cursor: "pointer", width: "15px", height: "15px" }}
+											/>
+										</th>
 										{[
 											"ID",
 											"Referrer",
@@ -409,13 +579,34 @@ const AdminRequests = () => {
 														? "1px solid #f8fafc"
 														: "none",
 												transition: "background 0.15s",
+												background: selectedMap.has(req.request_id)
+													? "#eef2ff"
+													: "transparent",
 											}}
-											onMouseEnter={(e) =>
-												(e.currentTarget.style.background = "#f8fafc")
-											}
-											onMouseLeave={(e) =>
-												(e.currentTarget.style.background = "transparent")
-											}>
+											onMouseEnter={(e) => {
+												if (!selectedMap.has(req.request_id))
+													e.currentTarget.style.background = "#f8fafc";
+											}}
+											onMouseLeave={(e) => {
+												e.currentTarget.style.background = selectedMap.has(
+													req.request_id,
+												)
+													? "#eef2ff"
+													: "transparent";
+											}}>
+											<td
+												style={{
+													padding: "13px 14px 13px 18px",
+													width: "40px",
+												}}>
+												<input
+													type="checkbox"
+													checked={selectedMap.has(req.request_id)}
+													onChange={() => toggleSelectOne(req)}
+													aria-label={`Select request ${req.request_code || req.request_id}`}
+													style={{ cursor: "pointer", width: "15px", height: "15px" }}
+												/>
+											</td>
 											<td
 												style={{
 													padding: "13px 18px",

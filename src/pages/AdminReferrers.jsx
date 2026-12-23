@@ -9,8 +9,10 @@ import {
 	ChevronRight,
 	Filter,
 	Trash2,
+	Download,
 } from "lucide-react";
 import { api } from "../api";
+import { exportRecordsToExcel } from "../lib/exportExcel";
 
 const StatusBadge = ({ status }) => {
 	const m = {
@@ -62,8 +64,11 @@ const AdminReferrers = () => {
 	const [referrers, setReferrers] = useState([]);
 	const [loading, setLoading] = useState(true);
 	const [pendingCount, setPendingCount] = useState(0);
+	const [selectedIds, setSelectedIds] = useState(new Set());
+	const [exporting, setExporting] = useState(false);
 
 	useEffect(() => {
+		setSelectedIds(new Set());
 		fetchReferrers(statusFilter);
 		if (statusFilter !== "pending") fetchPendingCount();
 	}, [statusFilter]);
@@ -109,6 +114,99 @@ const AdminReferrers = () => {
 		}
 	};
 
+	const toggleSelectAll = () => {
+		if (referrers.length === 0) return;
+		const allSelected = referrers.every((r) => selectedIds.has(r.id));
+		if (allSelected) {
+			setSelectedIds(new Set());
+		} else {
+			setSelectedIds(new Set(referrers.map((r) => r.id)));
+		}
+	};
+
+	const toggleSelectOne = (id) => {
+		setSelectedIds((prev) => {
+			const next = new Set(prev);
+			if (next.has(id)) next.delete(id);
+			else next.add(id);
+			return next;
+		});
+	};
+
+	const fetchAllReferrersForExport = async () => {
+		const statusParam = statusFilter === "all" ? "" : statusFilter;
+		const pageSize = 500;
+		let page = 1;
+		let allRows = [];
+		while (true) {
+			const res = await api.getAdminReferrers(statusParam, page, pageSize);
+			const rows = res.data.referrers || [];
+			const total = res.data.total ?? rows.length;
+			allRows = allRows.concat(rows);
+			if (allRows.length >= total || rows.length === 0) break;
+			page += 1;
+		}
+		return allRows;
+	};
+
+	const handleExportExcel = async () => {
+		setExporting(true);
+		try {
+			const recordsToExport =
+				selectedIds.size > 0
+					? referrers.filter((r) => selectedIds.has(r.id))
+					: await fetchAllReferrersForExport();
+
+			exportRecordsToExcel(recordsToExport, {
+				fileName: "referrers",
+				sheetName: "Referrers",
+				columnOrder: [
+					"id",
+					"referrer_code",
+					"full_name",
+					"email",
+					"mobile",
+					"pan_no",
+					"aadhar_no",
+					"dob",
+					"address",
+					"status",
+					"admin_note",
+					"has_aadhar_file",
+					"has_pan_file",
+					"has_bank_cancel_check",
+					"created_at",
+					"reviewed_at",
+				],
+				columnLabels: {
+					id: "ID",
+					referrer_code: "Referrer Code",
+					full_name: "Full Name",
+					email: "Email",
+					mobile: "Mobile",
+					pan_no: "PAN No",
+					aadhar_no: "Aadhaar No",
+					dob: "Date of Birth",
+					address: "Address",
+					status: "Status",
+					admin_note: "Admin Note",
+					has_aadhar_file: "Aadhaar Uploaded",
+					has_pan_file: "PAN Uploaded",
+					has_bank_cancel_check: "Cancel Cheque Uploaded",
+					created_at: "Registered At",
+					reviewed_at: "Reviewed At",
+				},
+			});
+		} catch (err) {
+			console.error("Failed to export referrers:", err);
+			alert("Failed to export referrers. Please try again.");
+		} finally {
+			setExporting(false);
+		}
+	};
+
+	const allVisibleSelected =
+		referrers.length > 0 && referrers.every((r) => selectedIds.has(r.id));
 	const filters = ["all", "pending", "approved", "rejected"];
 
 	return (
@@ -137,24 +235,55 @@ const AdminReferrers = () => {
 						Review and manage all referrer registrations.
 					</p>
 				</div>
-				{pendingCount > 0 && (
-					<div
+				<div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+					{pendingCount > 0 && (
+						<div
+							style={{
+								display: "inline-flex",
+								alignItems: "center",
+								gap: "8px",
+								background: "#fefce8",
+								border: "1px solid #fde68a",
+								borderRadius: "10px",
+								padding: "8px 14px",
+							}}>
+							<Clock size={14} style={{ color: "#ca8a04" }} />
+							<span
+								style={{ fontSize: "13px", fontWeight: "600", color: "#92400e" }}>
+								{pendingCount} pending review
+							</span>
+						</div>
+					)}
+					<button
+						onClick={handleExportExcel}
+						disabled={exporting || loading}
 						style={{
 							display: "inline-flex",
 							alignItems: "center",
-							gap: "8px",
-							background: "#fefce8",
-							border: "1px solid #fde68a",
-							borderRadius: "10px",
+							gap: "6px",
 							padding: "8px 14px",
+							background: "#16a34a",
+							color: "white",
+							border: "none",
+							borderRadius: "10px",
+							fontSize: "13px",
+							fontWeight: "600",
+							cursor: exporting || loading ? "not-allowed" : "pointer",
+							opacity: exporting || loading ? 0.65 : 1,
+							transition: "all 0.15s",
 						}}>
-						<Clock size={14} style={{ color: "#ca8a04" }} />
-						<span
-							style={{ fontSize: "13px", fontWeight: "600", color: "#92400e" }}>
-							{pendingCount} pending review
-						</span>
-					</div>
-				)}
+						{exporting ? (
+							<Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} />
+						) : (
+							<Download size={14} />
+						)}
+						{exporting
+							? "Exporting..."
+							: selectedIds.size > 0
+								? `Export Selected (${selectedIds.size})`
+								: "Export Excel (All)"}
+					</button>
+				</div>
 			</div>
 
 			{/* Filters */}
@@ -247,6 +376,20 @@ const AdminReferrers = () => {
 						<table style={{ width: "100%", borderCollapse: "collapse" }}>
 							<thead>
 								<tr style={{ background: "#f8fafc" }}>
+									<th
+										style={{
+											padding: "10px 14px 10px 18px",
+											borderBottom: "1px solid #f1f5f9",
+											width: "40px",
+										}}>
+										<input
+											type="checkbox"
+											checked={allVisibleSelected}
+											onChange={toggleSelectAll}
+											aria-label="Select all referrers"
+											style={{ cursor: "pointer", width: "15px", height: "15px" }}
+										/>
+									</th>
 									{[
 										"ID",
 										"Name",
@@ -282,14 +425,30 @@ const AdminReferrers = () => {
 											borderBottom:
 												i < referrers.length - 1 ? "1px solid #f8fafc" : "none",
 											transition: "background 0.15s",
-											cursor: "pointer",
+											background: selectedIds.has(r.id) ? "#eef2ff" : "transparent",
 										}}
-										onMouseEnter={(e) =>
-											(e.currentTarget.style.background = "#f8fafc")
-										}
-										onMouseLeave={(e) =>
-											(e.currentTarget.style.background = "transparent")
-										}>
+										onMouseEnter={(e) => {
+											if (!selectedIds.has(r.id))
+												e.currentTarget.style.background = "#f8fafc";
+										}}
+										onMouseLeave={(e) => {
+											e.currentTarget.style.background = selectedIds.has(r.id)
+												? "#eef2ff"
+												: "transparent";
+										}}>
+										<td
+											style={{
+												padding: "13px 14px 13px 18px",
+												width: "40px",
+											}}>
+											<input
+												type="checkbox"
+												checked={selectedIds.has(r.id)}
+												onChange={() => toggleSelectOne(r.id)}
+												aria-label={`Select referrer ${r.full_name || r.id}`}
+												style={{ cursor: "pointer", width: "15px", height: "15px" }}
+											/>
+										</td>
 										<td
 											style={{
 												padding: "13px 18px",

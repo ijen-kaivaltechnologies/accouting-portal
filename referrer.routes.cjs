@@ -1111,7 +1111,10 @@ module.exports = function createReferrerRouter(pool) {
 			const result = await client.query(
 				`SELECT
            id, referrer_code, full_name, email, mobile, pan_no, aadhar_no,
-           dob, address, status, created_at, reviewed_at, admin_note
+           dob, address, status, created_at, reviewed_at, admin_note,
+           (aadhar_file_path IS NOT NULL) AS has_aadhar_file,
+           (pan_file_path IS NOT NULL) AS has_pan_file,
+           (bank_cancel_check_path IS NOT NULL) AS has_bank_cancel_check
          FROM referrers
          ${where}
          ORDER BY created_at DESC
@@ -1457,18 +1460,23 @@ module.exports = function createReferrerRouter(pool) {
            rr.customer_mobile,
            rr.status,
            rr.payment_status,
+           rr.paid_at,
            rr.admin_note,
            rr.referrer_note,
            rr.created_at,
            rr.reviewed_at,
+           sp.id            AS plan_id,
            sp.name          AS plan_name,
            sp.original_price,
+           sp.discounted_price,
            sp.commission_amount,
            sc.name          AS category_name,
+           ref.id           AS referrer_id,
            ref.referrer_code,
            ref.full_name    AS referrer_name,
            ref.mobile       AS referrer_mobile,
-           ref.email        AS referrer_email
+           ref.email        AS referrer_email,
+           ref.pan_no       AS referrer_pan
          FROM referral_requests rr
          JOIN service_plans sp      ON sp.id = rr.plan_id
          JOIN service_categories sc ON sc.id = sp.category_id
